@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Panel RustPerct - Login</title>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js"></script>
+</head>
+<body>
+    <h1>Login Panel RustPerct</h1>
+    <div id="loginDiv">
+      <input type="email" id="email" placeholder="Correo electrónico" /><br><br>
+      <input type="password" id="password" placeholder="Contraseña" /><br><br>
+      <button onclick="login()">Ingresar</button>
+      <p id="loginError" style="color:red"></p>
+    </div>
+
+    <div id="panelDiv" style="display:none;">
+      <h2>Bienvenido, <span id="userEmail"></span></h2>
+      <button onclick="logout()">Cerrar sesión</button>
+
+      <h3>Enviar Comandos</h3>
+      <label for="equipo">Nombre del equipo:</label><br>
+      <input id="equipo" type="text" placeholder="Ejemplo: EQUIPO-PC"><br><br>
+      <button onclick="enviarComando('ocultar')">Ocultar</button>
+      <button onclick="enviarComando('mostrar')">Mostrar</button>
+      <p id="comandoStatus"></p>
+    </div>
+
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
+      import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+      import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyD0UXrJglbO61eGvEMjn9ZzQ-oMczr2fHU",
+        authDomain: "rustperct-project.firebaseapp.com",
+        databaseURL: "https://rustperct-project-default-rtdb.firebaseio.com",
+        projectId: "rustperct-project",
+        storageBucket: "rustperct-project.firebasestorage.app",
+        messagingSenderId: "1083162561833",
+        appId: "1:1083162561833:web:bb037b087c863d787d7b38"
+      };
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const database = getDatabase(app);
+
+      const loginDiv = document.getElementById('loginDiv');
+      const panelDiv = document.getElementById('panelDiv');
+      const userEmailSpan = document.getElementById('userEmail');
+      const loginErrorP = document.getElementById('loginError');
+      const comandoStatusP = document.getElementById('comandoStatus');
+
+      function login() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        signInWithEmailAndPassword(auth, email, password)
+          .then(userCredential => {
+            loginErrorP.textContent = '';
+          })
+          .catch(error => {
+            loginErrorP.textContent = 'Error de inicio de sesión: ' + error.message;
+          });
+      }
+
+      function logout() {
+        signOut(auth).then(() => {
+          // Sesión cerrada, muestra login
+        }).catch((error) => {
+          alert('Error al cerrar sesión: ' + error.message);
+        });
+      }
+
+      function enviarComando(comando) {
+        const equipo = document.getElementById('equipo').value.trim();
+        if(!equipo) {
+          alert('Por favor ingresa el nombre del equipo');
+          return;
+        }
+        const comandoRef = ref(database, 'comandos/' + equipo);
+        set(comandoRef, { comando: comando })
+          .then(() => {
+            comandoStatusP.textContent = `Comando "${comando}" enviado a ${equipo}`;
+          })
+          .catch(error => {
+            comandoStatusP.textContent = 'Error al enviar comando: ' + error;
+          });
+      }
+
+      window.login = login;
+      window.logout = logout;
+      window.enviarComando = enviarComando;
+
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          loginDiv.style.display = 'none';
+          panelDiv.style.display = 'block';
+          userEmailSpan.textContent = user.email;
+        } else {
+          loginDiv.style.display = 'block';
+          panelDiv.style.display = 'none';
+          userEmailSpan.textContent = '';
+        }
+      });
+    </script>
+</body>
+</html>
