@@ -1,18 +1,30 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Panel RustPerct - Login</title>
+    <title>Panel RustPerct - Login y Registro</title>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js"></script>
 </head>
 <body>
-    <h1>Login Panel RustPerct</h1>
+    <h1>Panel RustPerct - Autenticación</h1>
+
+    <div id="registroDiv">
+        <h2>Registro</h2>
+        <input type="email" id="registroEmail" placeholder="Correo electrónico" /><br><br>
+        <input type="password" id="registroPassword" placeholder="Contraseña" /><br><br>
+        <button onclick="registrarUsuario()">Registrar usuario</button>
+        <p id="registroError" style="color:red"></p>
+    </div>
+
+    <hr>
+
     <div id="loginDiv">
-      <input type="email" id="email" placeholder="Correo electrónico" /><br><br>
-      <input type="password" id="password" placeholder="Contraseña" /><br><br>
-      <button onclick="login()">Ingresar</button>
-      <p id="loginError" style="color:red"></p>
+        <h2>Login</h2>
+        <input type="email" id="email" placeholder="Correo electrónico" /><br><br>
+        <input type="password" id="password" placeholder="Contraseña" /><br><br>
+        <button onclick="login()">Ingresar</button>
+        <p id="loginError" style="color:red"></p>
     </div>
 
     <div id="panelDiv" style="display:none;">
@@ -29,7 +41,7 @@
 
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
-      import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+      import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
       import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
 
       const firebaseConfig = {
@@ -46,12 +58,27 @@
       const auth = getAuth(app);
       const database = getDatabase(app);
 
+      const registroErrorP = document.getElementById('registroError');
       const loginDiv = document.getElementById('loginDiv');
       const panelDiv = document.getElementById('panelDiv');
       const userEmailSpan = document.getElementById('userEmail');
       const loginErrorP = document.getElementById('loginError');
       const comandoStatusP = document.getElementById('comandoStatus');
 
+      // Función para registrar usuarios nuevos
+      function registrarUsuario() {
+        const email = document.getElementById('registroEmail').value;
+        const password = document.getElementById('registroPassword').value;
+        createUserWithEmailAndPassword(auth, email, password)
+          .then(userCredential => {
+            registroErrorP.textContent = 'Usuario creado correctamente. Ahora puedes iniciar sesión.';
+          })
+          .catch(error => {
+            registroErrorP.textContent = 'Error al registrar: ' + error.message;
+          });
+      }
+
+      // Función para login
       function login() {
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
@@ -66,15 +93,14 @@
 
       function logout() {
         signOut(auth).then(() => {
-          // Sesión cerrada, muestra login
-        }).catch((error) => {
+        }).catch(error => {
           alert('Error al cerrar sesión: ' + error.message);
         });
       }
 
       function enviarComando(comando) {
         const equipo = document.getElementById('equipo').value.trim();
-        if(!equipo) {
+        if (!equipo) {
           alert('Por favor ingresa el nombre del equipo');
           return;
         }
@@ -88,10 +114,12 @@
           });
       }
 
+      window.registrarUsuario = registrarUsuario;
       window.login = login;
       window.logout = logout;
       window.enviarComando = enviarComando;
 
+      // Monitor de estado de autenticacion
       onAuthStateChanged(auth, (user) => {
         if (user) {
           loginDiv.style.display = 'none';
