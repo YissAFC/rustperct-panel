@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Panel RustPerct - Usuarios Activos</title>
+    <title>Panel RustPerct - Login y Registro</title>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js"></script>
@@ -10,18 +10,31 @@
       th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
       th { background-color: #f2f2f2; }
       button { margin: 0 5px; }
+      #registroDiv, #loginDiv, #panelDiv { margin-bottom: 20px; }
     </style>
 </head>
 <body>
-    <h1>Panel RustPerct - Usuarios Activos</h1>
+    <h1>Panel RustPerct - Gestión de Usuarios</h1>
 
+    <!-- Registro -->
+    <div id="registroDiv">
+        <h2>Registrar nuevo usuario</h2>
+        <input type="email" id="registroEmail" placeholder="Correo electrónico" /><br><br>
+        <input type="password" id="registroPassword" placeholder="Contraseña" /><br><br>
+        <button onclick="registrarUsuario()">Registrar usuario</button>
+        <p id="registroError" style="color:red"></p>
+    </div>
+
+    <!-- Login -->
     <div id="loginDiv">
+      <h2>Login</h2>
       <input type="email" id="email" placeholder="Correo electrónico" /><br><br>
       <input type="password" id="password" placeholder="Contraseña" /><br><br>
       <button onclick="login()">Ingresar</button>
       <p id="loginError" style="color:red"></p>
     </div>
 
+    <!-- Panel principal -->
     <div id="panelDiv" style="display:none;">
       <h2>Bienvenido, <span id="userEmail"></span></h2>
       <button onclick="logout()">Cerrar sesión</button>
@@ -44,7 +57,7 @@
 
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
-      import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+      import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
       import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
 
       const firebaseConfig = {
@@ -61,6 +74,7 @@
       const auth = getAuth(app);
       const database = getDatabase(app);
 
+      const registroErrorP = document.getElementById('registroError');
       const loginDiv = document.getElementById('loginDiv');
       const panelDiv = document.getElementById('panelDiv');
       const userEmailSpan = document.getElementById('userEmail');
@@ -68,18 +82,39 @@
       const usuariosTablaBody = document.querySelector('#usuariosTabla tbody');
       const comandoStatusP = document.getElementById('comandoStatus');
 
+      // Registrar usuario nuevo
+      function registrarUsuario() {
+        const email = document.getElementById('registroEmail').value;
+        const password = document.getElementById('registroPassword').value;
+        createUserWithEmailAndPassword(auth, email, password)
+          .then(() => {
+            registroErrorP.style.color = 'green';
+            registroErrorP.textContent = 'Usuario creado correctamente. Ahora puedes iniciar sesión.';
+            document.getElementById('registroEmail').value = '';
+            document.getElementById('registroPassword').value = '';
+          })
+          .catch(error => {
+            registroErrorP.style.color = 'red';
+            registroErrorP.textContent = 'Error al registrar: ' + error.message;
+          });
+      }
+
+      // Login
       function login() {
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
         signInWithEmailAndPassword(auth, email, password)
           .then(() => {
             loginErrorP.textContent = '';
+            document.getElementById('email').value = '';
+            document.getElementById('password').value = '';
           })
           .catch(error => {
             loginErrorP.textContent = 'Error de inicio de sesión: ' + error.message;
           });
       }
 
+      // Logout
       function logout() {
         signOut(auth).then(() => {
         }).catch(error => {
@@ -87,6 +122,7 @@
         });
       }
 
+      // Enviar comando a equipo
       function enviarComando(equipo, comando) {
         const comandoRef = ref(database, 'comandos/' + equipo);
         set(comandoRef, { comando: comando })
@@ -98,6 +134,7 @@
           });
       }
 
+      // Actualizar tabla de usuarios activos
       function actualizarUsuariosActivos() {
         const usuariosRef = ref(database, 'usuarios-activos');
         onValue(usuariosRef, (snapshot) => {
@@ -106,7 +143,7 @@
           if (data) {
             Object.entries(data).forEach(([usuarioKey, info]) => {
               const tr = document.createElement('tr');
-              const usuario = usuarioKey.replace(/,/g, '.'); // revertir el reemplazo en clave
+              const usuario = usuarioKey.replace(/,/g, '.');
               const equipo = info.equipo || '';
               const ultimoLogin = info.ultimo_login || '';
 
@@ -127,6 +164,7 @@
         });
       }
 
+      window.registrarUsuario = registrarUsuario;
       window.login = login;
       window.logout = logout;
       window.enviarComando = enviarComando;
