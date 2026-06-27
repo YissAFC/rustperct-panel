@@ -122,16 +122,14 @@
         });
       }
 
-      // Enviar comando a equipo
+      // Enviar comando a equipo y actualizar estado global para sincronización
       function enviarComando(equipo, comando) {
         const comandoRef = ref(database, 'comandos/' + equipo);
-        set(comandoRef, { comando: comando })
-          .then(() => {
-            comandoStatusP.textContent = `Comando "${comando}" enviado a ${equipo}`;
-          })
-          .catch(error => {
-            comandoStatusP.textContent = 'Error al enviar comando: ' + error;
-          });
+        set(comandoRef, { comando: comando });
+        const estadoRef = ref(database, 'estado_ventana/' + equipo);
+        set(estadoRef, comando === 'ocultar' ? 'oculto' : 'visible');
+
+        comandoStatusP.textContent = `Comando "${comando}" enviado a ${equipo}`;
       }
 
       // Actualizar tabla de usuarios activos
