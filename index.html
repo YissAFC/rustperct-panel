@@ -1,48 +1,51 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Panel RustPerct - Login y Registro</title>
+    <title>Panel RustPerct - Usuarios Activos</title>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js"></script>
+    <style>
+      table { border-collapse: collapse; width: 100%; }
+      th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+      th { background-color: #f2f2f2; }
+      button { margin: 0 5px; }
+    </style>
 </head>
 <body>
-    <h1>Panel RustPerct - Autenticación</h1>
-
-    <div id="registroDiv">
-        <h2>Registro</h2>
-        <input type="email" id="registroEmail" placeholder="Correo electrónico" /><br><br>
-        <input type="password" id="registroPassword" placeholder="Contraseña" /><br><br>
-        <button onclick="registrarUsuario()">Registrar usuario</button>
-        <p id="registroError" style="color:red"></p>
-    </div>
-
-    <hr>
+    <h1>Panel RustPerct - Usuarios Activos</h1>
 
     <div id="loginDiv">
-        <h2>Login</h2>
-        <input type="email" id="email" placeholder="Correo electrónico" /><br><br>
-        <input type="password" id="password" placeholder="Contraseña" /><br><br>
-        <button onclick="login()">Ingresar</button>
-        <p id="loginError" style="color:red"></p>
+      <input type="email" id="email" placeholder="Correo electrónico" /><br><br>
+      <input type="password" id="password" placeholder="Contraseña" /><br><br>
+      <button onclick="login()">Ingresar</button>
+      <p id="loginError" style="color:red"></p>
     </div>
 
     <div id="panelDiv" style="display:none;">
       <h2>Bienvenido, <span id="userEmail"></span></h2>
       <button onclick="logout()">Cerrar sesión</button>
 
-      <h3>Enviar Comandos</h3>
-      <label for="equipo">Nombre del equipo:</label><br>
-      <input id="equipo" type="text" placeholder="Ejemplo: EQUIPO-PC"><br><br>
-      <button onclick="enviarComando('ocultar')">Ocultar</button>
-      <button onclick="enviarComando('mostrar')">Mostrar</button>
+      <h3>Usuarios Activos</h3>
+      <table id="usuariosTabla">
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Equipo</th>
+            <th>Último Login (UTC)</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+
       <p id="comandoStatus"></p>
     </div>
 
     <script type="module">
       import { initializeApp } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-app.js";
-      import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
-      import { getDatabase, ref, set } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
+      import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-auth.js";
+      import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/9.22.0/firebase-database.js";
 
       const firebaseConfig = {
         apiKey: "AIzaSyD0UXrJglbO61eGvEMjn9ZzQ-oMczr2fHU",
@@ -58,32 +61,18 @@
       const auth = getAuth(app);
       const database = getDatabase(app);
 
-      const registroErrorP = document.getElementById('registroError');
       const loginDiv = document.getElementById('loginDiv');
       const panelDiv = document.getElementById('panelDiv');
       const userEmailSpan = document.getElementById('userEmail');
       const loginErrorP = document.getElementById('loginError');
+      const usuariosTablaBody = document.querySelector('#usuariosTabla tbody');
       const comandoStatusP = document.getElementById('comandoStatus');
 
-      // Función para registrar usuarios nuevos
-      function registrarUsuario() {
-        const email = document.getElementById('registroEmail').value;
-        const password = document.getElementById('registroPassword').value;
-        createUserWithEmailAndPassword(auth, email, password)
-          .then(userCredential => {
-            registroErrorP.textContent = 'Usuario creado correctamente. Ahora puedes iniciar sesión.';
-          })
-          .catch(error => {
-            registroErrorP.textContent = 'Error al registrar: ' + error.message;
-          });
-      }
-
-      // Función para login
       function login() {
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
         signInWithEmailAndPassword(auth, email, password)
-          .then(userCredential => {
+          .then(() => {
             loginErrorP.textContent = '';
           })
           .catch(error => {
@@ -98,12 +87,7 @@
         });
       }
 
-      function enviarComando(comando) {
-        const equipo = document.getElementById('equipo').value.trim();
-        if (!equipo) {
-          alert('Por favor ingresa el nombre del equipo');
-          return;
-        }
+      function enviarComando(equipo, comando) {
         const comandoRef = ref(database, 'comandos/' + equipo);
         set(comandoRef, { comando: comando })
           .then(() => {
@@ -114,21 +98,50 @@
           });
       }
 
-      window.registrarUsuario = registrarUsuario;
+      function actualizarUsuariosActivos() {
+        const usuariosRef = ref(database, 'usuarios-activos');
+        onValue(usuariosRef, (snapshot) => {
+          usuariosTablaBody.innerHTML = '';
+          const data = snapshot.val();
+          if (data) {
+            Object.entries(data).forEach(([usuarioKey, info]) => {
+              const tr = document.createElement('tr');
+              const usuario = usuarioKey.replace(/,/g, '.'); // revertir el reemplazo en clave
+              const equipo = info.equipo || '';
+              const ultimoLogin = info.ultimo_login || '';
+
+              tr.innerHTML = `
+                <td>${usuario}</td>
+                <td>${equipo}</td>
+                <td>${ultimoLogin}</td>
+                <td>
+                  <button onclick="enviarComando('${equipo}', 'ocultar')">Ocultar</button>
+                  <button onclick="enviarComando('${equipo}', 'mostrar')">Mostrar</button>
+                </td>
+              `;
+              usuariosTablaBody.appendChild(tr);
+            });
+          } else {
+            usuariosTablaBody.innerHTML = '<tr><td colspan="4">No hay usuarios activos</td></tr>';
+          }
+        });
+      }
+
       window.login = login;
       window.logout = logout;
       window.enviarComando = enviarComando;
 
-      // Monitor de estado de autenticacion
       onAuthStateChanged(auth, (user) => {
         if (user) {
           loginDiv.style.display = 'none';
           panelDiv.style.display = 'block';
           userEmailSpan.textContent = user.email;
+          actualizarUsuariosActivos();
         } else {
           loginDiv.style.display = 'block';
           panelDiv.style.display = 'none';
           userEmailSpan.textContent = '';
+          usuariosTablaBody.innerHTML = '';
         }
       });
     </script>
